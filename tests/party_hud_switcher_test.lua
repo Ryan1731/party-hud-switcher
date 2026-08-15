@@ -41,8 +41,11 @@ end
 
 love = { graphics = {
   setColor = function() end,
-  rectangle = function(mode)
+  rectangle = function(mode, x, y, width, height)
     if mode == "line" then calls.borders = (calls.borders or 0) + 1 end
+    if mode == "fill" and width == 142 and height == 20 then
+      calls.fullLeadHpTrack = (calls.fullLeadHpTrack or 0) + 1
+    end
   end,
   setLineWidth = function() end,
   polygon = function() end, draw = function() calls.draw = calls.draw + 1 end,
@@ -50,7 +53,17 @@ love = { graphics = {
     if width < 96 and height < 96 then calls.tightQuads = (calls.tightQuads or 0) + 1 end
     return { x, y, width, height, ... }
   end, push = function() end, pop = function() end,
-  setCanvas = function() end, translate = function() end, scale = function() end,
+  setCanvas = function() end, translate = function() end,
+  scale = function(x, y)
+    if x == 1.25 and y == 1.25 then calls.enlargedText = (calls.enlargedText or 0) + 1 end
+  end,
+  newShader = function()
+    calls.shaderCreates = (calls.shaderCreates or 0) + 1
+    return {}
+  end,
+  setShader = function(shader)
+    if shader then calls.shaderUses = (calls.shaderUses or 0) + 1 end
+  end,
 }, image = {
   newImageData = function()
     return {
@@ -65,7 +78,6 @@ love = { graphics = {
 
 local options = {
   sprite_set = "gen2", visibility = "auto", hud_scale = "auto", frame_opacity = 70,
-  text_color = "white",
 }
 local listeners, hooks, pipeline = {}, {}, nil
 local mod = {
@@ -87,10 +99,10 @@ local mod = {
 local entry = assert(loadfile(root .. "/main.lua"))()
 entry(mod)
 assert(pipeline and pipeline.id == "party_hud_switcher", "registers final present pipeline")
-assert(#options.schema == 5, "exposes sprite, visibility, scale, opacity and text-colour options")
+assert(#options.schema == 4, "exposes sprite, visibility, scale and opacity options")
 local schema = {}
 for _, definition in ipairs(options.schema) do schema[definition.key] = definition end
-assert(schema.text_color.default == "white", "defaults HUD labels to player-selected white text")
+assert(schema.text_color == nil, "keeps every HUD string solid white instead of exposing a text-colour option")
 assert(#schema.hud_scale.choices == 5, "offers 1x through 3x with 1.5x and 2.5x choices")
 
 local overworld = { player = { inputLocked = false } }
@@ -132,6 +144,10 @@ assert(calls.draw > 0, "draws sprite art in the final pass")
 assert((calls.tightQuads or 0) >= 3,
   "tightly crops the lead and every present lower-row portrait before drawing")
 assert((calls.borders or 0) >= 6, "draws one thin border for the lead panel and each party card")
+assert((calls.shaderCreates or 0) == 1 and (calls.shaderUses or 0) >= 4,
+  "uses one cached white-glyph shader for every HUD text string")
+assert((calls.enlargedText or 0) >= 4, "renders every lead HUD string at the larger text scale")
+assert(not calls.fullLeadHpTrack, "does not draw a black full-size inset around the lead HP fill")
 
 game.stack.top = function() return { isOpaque = true } end
 game.input.pressQueue = { "party_hud_next" }

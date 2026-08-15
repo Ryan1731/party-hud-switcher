@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.1 — 2026-08-15
+
+- Switched all HUD strings to a solid-white shader treatment and enlarged the
+  original Red font glyphs for readability.
+- Removed the black inset around HP fills.
+- Styled panels/cards with an 86%-opacity black fill and a crisp cream border
+  at 95% of the selected panel opacity.
+
 ## 1.0.0 — 2026-08-15
 
 First public release for Gen1Recomp Android 0.1.62.

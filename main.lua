@@ -1,4 +1,4 @@
--- Party HUD Switcher 1.0.0
+-- Party HUD Switcher 1.0.1
 --
 -- Android Gen1Recomp 0.1.62 has no render.hud callback.  Its present
 -- pipeline receives the already-composited real window canvas, which is the
@@ -20,6 +20,8 @@ local ATLAS_COLS = 16
 -- the lead portrait instead of turning the portrait into its own framed card.
 local HUD_W, HUD_H = 256, 124
 local MARGIN = 6
+-- Scale the original 8px Pokémon Red glyphs to a more readable 10px HUD size.
+local TEXT_SCALE = 1.25
 
 local COLORS = {
   black = { 0, 0, 0 },
@@ -27,6 +29,7 @@ local COLORS = {
   shade = { 112, 128, 112 },
   paper = { 232, 240, 232 },
   white = { 255, 255, 255 },
+  cream = { 235, 235, 219 },
   green = { 56, 176, 72 },
   yellow = { 232, 184, 48 },
   red = { 216, 72, 64 },
@@ -40,10 +43,50 @@ local state = {
   atlasBounds = {},
   romImages = {},
   romBounds = {},
+  whiteTextShader = nil,
+  whiteTextShaderUnavailable = false,
 }
+
+local WHITE_TEXT_SHADER = [[
+  vec4 effect(vec4 color, Image texture, vec2 tc, vec2 sc) {
+    vec4 pixel = Texel(texture, tc);
+    return vec4(1.0, 1.0, 1.0, pixel.a) * color;
+  }
+]]
 
 local function color(c, alpha)
   love.graphics.setColor(c[1] / 255, c[2] / 255, c[3] / 255, alpha or 1)
+end
+
+local function whiteTextShader()
+  if state.whiteTextShader then return state.whiteTextShader end
+  if state.whiteTextShaderUnavailable then return nil end
+  if not (love.graphics.newShader and love.graphics.setShader) then
+    state.whiteTextShaderUnavailable = true
+    return nil
+  end
+  local ok, shader = pcall(love.graphics.newShader, WHITE_TEXT_SHADER)
+  if ok and shader then
+    state.whiteTextShader = shader
+  else
+    state.whiteTextShaderUnavailable = true
+  end
+  return state.whiteTextShader
+end
+
+-- Font sheet glyphs are black source pixels, so normal tinting cannot make
+-- them white.  This shader preserves alpha while replacing their RGB values;
+-- every HUD string uses it and remains fully opaque above the panel fill.
+local function drawText(text, x, y)
+  local shader = whiteTextShader()
+  love.graphics.push()
+  love.graphics.translate(math.floor(x), math.floor(y))
+  love.graphics.scale(TEXT_SCALE, TEXT_SCALE)
+  color(COLORS.white)
+  if shader then love.graphics.setShader(shader) end
+  Font.draw(text, 0, 0)
+  if shader then love.graphics.setShader() end
+  love.graphics.pop()
 end
 
 local function clamp(value, low, high)
@@ -218,17 +261,15 @@ local function drawSprite(mod, mon, def, style, x, y, width, height)
     return
   end
 
-  color(COLORS.ink)
-  Font.draw("?", x + math.floor((width - 8) / 2), y + math.floor((height - 8) / 2))
+  drawText("?", x + math.floor((width - 8 * TEXT_SCALE) / 2),
+    y + math.floor((height - 8 * TEXT_SCALE) / 2))
 end
 
 local function drawHpBar(mon, x, y, width, height)
-  color(COLORS.black)
-  love.graphics.rectangle("fill", x, y, width, height)
-  local fill = math.floor((width - 2) * hpRatio(mon))
+  local fill = math.floor(width * hpRatio(mon))
   if fill > 0 then
     color(hpColor(mon))
-    love.graphics.rectangle("fill", x + 1, y + 1, math.max(1, fill), height - 2)
+    love.graphics.rectangle("fill", x, y, math.max(1, fill), height)
   end
 end
 
@@ -291,20 +332,14 @@ local function frameOpacity(mod)
   return clamp((tonumber(option(mod, "frame_opacity", 50)) or 50) / 100, 0.25, 1)
 end
 
--- Text contrast is intentionally a player setting rather than an automatic
--- opacity rule.  HP numbers remain white because they sit on a coloured bar.
-local function panelTextColor(mod)
-  return option(mod, "text_color", "white") == "black" and COLORS.black or COLORS.white
-end
-
 local function drawPanel(x, y, width, height, alpha)
-  color(COLORS.black, alpha)
+  color(COLORS.black, 0.86 * alpha)
   love.graphics.rectangle("fill", x, y, width, height)
-  -- A single thin line only: its opacity is always two 5-point option steps
-  -- above the panel fill, capped at fully opaque.
-  color(COLORS.black, math.min(1, alpha + 0.10))
+  -- One crisp native-pixel cream line.  It is inset by half a pixel so the
+  -- stroked edge lands cleanly after the final integer/fractional HUD scale.
+  color(COLORS.cream, 0.95 * alpha)
   love.graphics.setLineWidth(1)
-  love.graphics.rectangle("line", x, y, width, height)
+  love.graphics.rectangle("line", x + 0.5, y + 0.5, width - 1, height - 1)
 end
 
 local function drawLead(mod, game, party, style)
@@ -314,17 +349,16 @@ local function drawLead(mod, game, party, style)
   drawPanel(6, 0, 250, 74, alpha)
   drawSprite(mod, lead, def, style, 10, 7, 56, 60)
 
-  local textColor = panelTextColor(mod)
   local level = "Lv. " .. tostring(lead.level or "?")
-  local levelWidth = Font.width(level)
-  color(textColor)
-  Font.draw(truncate(displayName(lead, def), 162 - levelWidth), 78, 15)
-  Font.draw(level, 244 - levelWidth, 15)
-  Font.draw("HP", 78, 45)
+  local levelWidth = Font.width(level) * TEXT_SCALE
+  local nameAvailable = (166 - levelWidth - 4) / TEXT_SCALE
+  drawText(truncate(displayName(lead, def), nameAvailable), 78, 14)
+  drawText(level, 244 - levelWidth, 14)
+  drawText("HP", 78, 45)
   drawHpBar(lead, 102, 41, 142, 20)
-  color(COLORS.white)
   local hpText = ('%d/%d'):format(math.max(0, tonumber(lead.hp) or 0), maxHp(lead))
-  Font.draw(hpText, 102 + math.floor((142 - Font.width(hpText)) / 2), 47)
+  local hpWidth = Font.width(hpText) * TEXT_SCALE
+  drawText(hpText, 102 + math.floor((142 - hpWidth) / 2), 46)
 end
 
 local function drawPartyRow(mod, game, party, style)
@@ -390,10 +424,6 @@ return function(mod)
       -- while presenting the renamed panel-opacity control to players.
       key = "frame_opacity", label = "PANEL OPACITY", type = "number", default = 50,
       min = 25, max = 100, step = 5,
-    },
-    {
-      key = "text_color", label = "TEXT COLOUR", type = "choice", default = "white",
-      choices = { { "WHITE", "white" }, { "BLACK", "black" } },
     },
   })
 

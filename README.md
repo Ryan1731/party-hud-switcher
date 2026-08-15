@@ -17,8 +17,7 @@ the literal lower-left corner of the device display instead of the centred
 - Gen 1 Red, Gen 2 Crystal, Gen 3 Emerald, Gen 4 Platinum, and Gen 5
   Black/White front-sprite display sets for National Dex #001–151.
 - Final-screen lower-left placement for any device aspect ratio.
-- Adjustable sprite set, HUD visibility, HUD scale, panel opacity, and text
-  colour.
+- Adjustable sprite set, HUD visibility, HUD scale, and panel opacity.
 
 ## Compatibility
 
@@ -29,7 +28,7 @@ the literal lower-left corner of the device display instead of the centred
 
 ## Install
 
-1. Download `party-hud-switcher-1.0.0-android-0.1.62.zip` from this project's
+1. Download the latest Android ZIP from this project's
    GitHub release.
 2. In Gen1Recomp, choose **MODS → Import mod .zip** and select the download.
 3. In the game's standard **OPTIONS** menu, set **PARTY HUD** to `ON`.
@@ -43,10 +42,10 @@ the literal lower-left corner of the device display instead of the centred
 | HUD View | Auto or Always |
 | HUD Scale | 1×, 1.5×, 2×, 2.5×, 3× |
 | Panel Opacity | 25–100%; default 50% black |
-| Text Colour | White or black; default white |
 
-Each panel/card has one thin black border at 10 percentage points more opacity
-than its fill. The arrows use the exact same black tint as the panel fill.
+Each panel/card uses a black fill at 86% of the selected panel opacity and a
+single cream border at 95%. All HUD text is solid white and is rendered at a
+larger 10px-equivalent size for readability.
 
 ## Development
 

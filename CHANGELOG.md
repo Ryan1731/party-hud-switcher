@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — 2026-08-15
+
+- Replaced the X/Y party switcher with L2/R2 trigger controls; the mod no
+  longer binds or observes either X or Y.
+- Doubled the cream container-border thickness and changed fresh-install panel
+  opacity to 85%.
+
 ## 1.0.1 — 2026-08-15
 
 - Switched all HUD strings to a solid-white shader treatment and enlarged the

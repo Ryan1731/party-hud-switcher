@@ -9,7 +9,7 @@ the literal lower-left corner of the device display instead of the centred
 
 ## Features
 
-- Press **X** for the previous party member or **Y** for the next one.
+- Press **L2** for the previous party member or **R2** for the next one.
   The selected Pokémon becomes the actual party lead, not just a HUD highlight.
 - Lead name and level, a current/maximum HP bar, and compact HP cards for the
   remaining five party slots.
@@ -23,8 +23,8 @@ the literal lower-left corner of the device display instead of the centred
 
 - **Game:** Pokémon Red
 - **Runtime:** Gen1Recomp 0.1.62 for Android
-- **Controller:** X/Y switching needs a paired controller or physical keyboard;
-  Gen1Recomp's Android touch overlay has only the original Game Boy buttons.
+- **Controller:** L2/R2 switching needs a paired controller; Gen1Recomp's
+  Android touch overlay has only the original Game Boy buttons.
 
 ## Install
 
@@ -41,11 +41,11 @@ the literal lower-left corner of the device display instead of the centred
 | Sprite Set | Gen 1 Red, Gen 2 Crystal, Gen 3 Emerald, Gen 4 Platinum, Gen 5 Black/White |
 | HUD View | Auto or Always |
 | HUD Scale | 1×, 1.5×, 2×, 2.5×, 3× |
-| Panel Opacity | 25–100%; default 50% black |
+| Panel Opacity | 25–100%; default 85% black |
 
 Each panel/card uses a black fill at 86% of the selected panel opacity and a
-single cream border at 95%. All HUD text is solid white and is rendered at a
-larger 10px-equivalent size for readability.
+two-native-pixel cream border at 95%. All HUD text is solid white and is
+rendered at a larger 10px-equivalent size for readability.
 
 ## Development
 

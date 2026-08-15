@@ -2,6 +2,7 @@
 
 local root = (arg and arg[1]) or "."
 local calls = { draw = 0, setLevel = 0, sync = 0 }
+local triggerState = { lefttrigger = false, righttrigger = false }
 
 local function image(width, height)
   return {
@@ -47,7 +48,9 @@ love = { graphics = {
       calls.fullLeadHpTrack = (calls.fullLeadHpTrack or 0) + 1
     end
   end,
-  setLineWidth = function() end,
+  setLineWidth = function(width)
+    if width == 2 then calls.doubleBorders = (calls.doubleBorders or 0) + 1 end
+  end,
   polygon = function() end, draw = function() calls.draw = calls.draw + 1 end,
   newQuad = function(x, y, width, height, ...)
     if width < 96 and height < 96 then calls.tightQuads = (calls.tightQuads or 0) + 1 end
@@ -72,6 +75,16 @@ love = { graphics = {
         local localX, localY = x % 96, y % 96
         return 1, 1, 1, (localX >= 20 and localX <= 60 and localY >= 17 and localY <= 67) and 1 or 0
       end,
+    }
+  end,
+}, joystick = {
+  getJoysticks = function()
+    return {
+      {
+        isGamepad = function() return true end,
+        isGamepadDown = function(_, button) return triggerState[button] end,
+        getGamepadAxis = function() return 0 end,
+      },
     }
   end,
 } }
@@ -104,6 +117,7 @@ local schema = {}
 for _, definition in ipairs(options.schema) do schema[definition.key] = definition end
 assert(schema.text_color == nil, "keeps every HUD string solid white instead of exposing a text-colour option")
 assert(#schema.hud_scale.choices == 5, "offers 1x through 3x with 1.5x and 2.5x choices")
+assert(schema.frame_opacity.default == 85, "defaults fresh installs to 85 percent panel opacity")
 
 local overworld = { player = { inputLocked = false } }
 local game = {
@@ -124,18 +138,22 @@ local game = {
 }
 
 listeners["game.ready"]({ game = game })
-assert(game.input.padBindings.x == "party_hud_previous", "reserves X")
-assert(game.input.padBindings.y == "party_hud_next", "reserves Y")
+assert(game.input.padBindings.x == nil and game.input.padBindings.y == nil,
+  "does not bind or reserve either X or Y")
 assert(calls.setLevel == 1 and calls.sync == 1 and calls.wrote, "first launch enables the pipeline")
 
-game.input.pressQueue = { "party_hud_next" }
+triggerState.righttrigger = true
 hooks["input.step"](function() calls.next = true end, game, 1 / 60)
-assert(game.save.party[1].species == "BULBASAUR", "Y moves next Pokemon into the true lead slot")
+assert(game.save.party[1].species == "BULBASAUR", "R2 moves next Pokemon into the true lead slot")
 assert(game.save.party[3].species == "PIKACHU", "rotation preserves every party member")
 
-game.input.pressQueue = { "party_hud_previous" }
 hooks["input.step"](function() end, game, 1 / 60)
-assert(game.save.party[1].species == "PIKACHU", "X moves previous Pokemon into the true lead slot")
+assert(game.save.party[1].species == "BULBASAUR", "a held R2 only changes lead once")
+triggerState.righttrigger = false
+hooks["input.step"](function() end, game, 1 / 60)
+triggerState.lefttrigger = true
+hooks["input.step"](function() end, game, 1 / 60)
+assert(game.save.party[1].species == "PIKACHU", "L2 moves previous Pokemon into the true lead slot")
 
 local canvas = image(1080, 2160)
 assert(pipeline.definition.present(canvas, { width = 1080, height = 2160 }) == canvas,
@@ -143,14 +161,16 @@ assert(pipeline.definition.present(canvas, { width = 1080, height = 2160 }) == c
 assert(calls.draw > 0, "draws sprite art in the final pass")
 assert((calls.tightQuads or 0) >= 3,
   "tightly crops the lead and every present lower-row portrait before drawing")
-assert((calls.borders or 0) >= 6, "draws one thin border for the lead panel and each party card")
+assert((calls.borders or 0) >= 6, "draws container borders for the lead panel and each party card")
+assert((calls.doubleBorders or 0) >= 6, "draws two-native-pixel container borders")
 assert((calls.shaderCreates or 0) == 1 and (calls.shaderUses or 0) >= 4,
   "uses one cached white-glyph shader for every HUD text string")
 assert((calls.enlargedText or 0) >= 4, "renders every lead HUD string at the larger text scale")
 assert(not calls.fullLeadHpTrack, "does not draw a black full-size inset around the lead HP fill")
 
 game.stack.top = function() return { isOpaque = true } end
-game.input.pressQueue = { "party_hud_next" }
+triggerState.lefttrigger = false
+triggerState.righttrigger = true
 hooks["input.step"](function() end, game, 1 / 60)
 assert(game.save.party[1].species == "PIKACHU", "does not switch the lead in menus")
 

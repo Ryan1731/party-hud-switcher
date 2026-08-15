@@ -1,4 +1,4 @@
--- Party HUD Switcher 1.0.1
+-- Party HUD Switcher 1.0.2
 --
 -- Android Gen1Recomp 0.1.62 has no render.hud callback.  Its present
 -- pipeline receives the already-composited real window canvas, which is the
@@ -10,8 +10,9 @@ local Font = require("src.render.Font")
 local Pipelines = require("src.render.Pipelines")
 
 local PIPELINE_ID = "party_hud_switcher"
-local PREVIOUS_ACTION = "party_hud_previous"
-local NEXT_ACTION = "party_hud_next"
+local LEFT_TRIGGER = "lefttrigger"
+local RIGHT_TRIGGER = "righttrigger"
+local TRIGGER_ON = 0.5
 
 local CELL = 96
 local ATLAS_COLS = 16
@@ -45,6 +46,7 @@ local state = {
   romBounds = {},
   whiteTextShader = nil,
   whiteTextShaderUnavailable = false,
+  triggerHeld = { [LEFT_TRIGGER] = false, [RIGHT_TRIGGER] = false },
 }
 
 local WHITE_TEXT_SHADER = [[
@@ -288,22 +290,6 @@ local function shouldShow(mod, game)
   return overworldActive(game)
 end
 
-local function reserveFaceButtons(game)
-  local input = game and game.input
-  if not (input and input.padBindings) then return end
-  -- X/Y are unused Gamepad face buttons in the base game.  Re-apply this on
-  -- each step because the Controls screen rebuilds the binding map.
-  input.padBindings.x = PREVIOUS_ACTION
-  input.padBindings.y = NEXT_ACTION
-end
-
-local function queued(input, action)
-  for _, value in ipairs((input and input.pressQueue) or {}) do
-    if value == action then return true end
-  end
-  return false
-end
-
 local function rotateLead(game, direction)
   local party = game and game.save and game.save.party
   if not party or #party < 2 then return end
@@ -315,6 +301,50 @@ local function rotateLead(game, direction)
   -- The native party screen records this cursor position.  The new lead is
   -- always slot one, so leaving it there is also the expected menu result.
   game.partyMenuSavedIndex = 1
+end
+
+local function gamepadTriggerHeld(joystick, button)
+  if not joystick or not joystick.isGamepad then return false end
+  local recognized, isGamepad = pcall(joystick.isGamepad, joystick)
+  if not (recognized and isGamepad) then return false end
+
+  -- L2/R2 arrive as lefttrigger/righttrigger on Gen1Recomp's recognised
+  -- controller path.  Polling their physical state does not alter face-button
+  -- bindings.
+  if joystick.isGamepadDown then
+    local ok, down = pcall(joystick.isGamepadDown, joystick, button)
+    if ok and down then return true end
+  end
+  if joystick.getGamepadAxis then
+    local axis = button == LEFT_TRIGGER and "triggerleft" or "triggerright"
+    local ok, value = pcall(joystick.getGamepadAxis, joystick, axis)
+    if ok and type(value) == "number" and value >= TRIGGER_ON then return true end
+  end
+  return false
+end
+
+local function pollPartyTriggers(game)
+  local joystickApi = love.joystick
+  if not (joystickApi and joystickApi.getJoysticks) then return end
+  local ok, joysticks = pcall(joystickApi.getJoysticks)
+  if not ok or type(joysticks) ~= "table" then return end
+
+  local leftHeld, rightHeld = false, false
+  for _, joystick in ipairs(joysticks) do
+    leftHeld = leftHeld or gamepadTriggerHeld(joystick, LEFT_TRIGGER)
+    rightHeld = rightHeld or gamepadTriggerHeld(joystick, RIGHT_TRIGGER)
+  end
+
+  local function handle(button, held, direction)
+    if held and not state.triggerHeld[button] then
+      state.triggerHeld[button] = true
+      if overworldActive(game) then rotateLead(game, direction) end
+    elseif not held then
+      state.triggerHeld[button] = false
+    end
+  end
+  handle(LEFT_TRIGGER, leftHeld, -1)
+  handle(RIGHT_TRIGGER, rightHeld, 1)
 end
 
 local function scaleFor(mod, width, height)
@@ -329,17 +359,17 @@ local function scaleFor(mod, width, height)
 end
 
 local function frameOpacity(mod)
-  return clamp((tonumber(option(mod, "frame_opacity", 50)) or 50) / 100, 0.25, 1)
+  return clamp((tonumber(option(mod, "frame_opacity", 85)) or 85) / 100, 0.25, 1)
 end
 
 local function drawPanel(x, y, width, height, alpha)
   color(COLORS.black, 0.86 * alpha)
   love.graphics.rectangle("fill", x, y, width, height)
-  -- One crisp native-pixel cream line.  It is inset by half a pixel so the
-  -- stroked edge lands cleanly after the final integer/fractional HUD scale.
+  -- Two crisp native pixels of cream.  The full-pixel inset keeps the wider
+  -- stroke inside the panel after the final integer/fractional HUD scale.
   color(COLORS.cream, 0.95 * alpha)
-  love.graphics.setLineWidth(1)
-  love.graphics.rectangle("line", x + 0.5, y + 0.5, width - 1, height - 1)
+  love.graphics.setLineWidth(2)
+  love.graphics.rectangle("line", x + 1, y + 1, width - 2, height - 2)
 end
 
 local function drawLead(mod, game, party, style)
@@ -422,7 +452,7 @@ return function(mod)
     {
       -- Keep the key stable so an existing install preserves its chosen value,
       -- while presenting the renamed panel-opacity control to players.
-      key = "frame_opacity", label = "PANEL OPACITY", type = "number", default = 50,
+      key = "frame_opacity", label = "PANEL OPACITY", type = "number", default = 85,
       min = 25, max = 100, step = 5,
     },
   })
@@ -440,7 +470,8 @@ return function(mod)
   mod.events:on("game.ready", function(payload)
     local game = payload and payload.game
     state.game = game
-    reserveFaceButtons(game)
+    state.triggerHeld[LEFT_TRIGGER] = false
+    state.triggerHeld[RIGHT_TRIGGER] = false
     local options = game and game.save and game.save.options
     if options then
       options.pipelines = options.pipelines or {}
@@ -454,14 +485,7 @@ return function(mod)
   end)
 
   mod.hooks:wrap("input.step", function(next, game, dt)
-    reserveFaceButtons(game)
-    if overworldActive(game) then
-      if queued(game.input, PREVIOUS_ACTION) then
-        rotateLead(game, -1)
-      elseif queued(game.input, NEXT_ACTION) then
-        rotateLead(game, 1)
-      end
-    end
+    pollPartyTriggers(game)
     return next(game, dt)
   end, 100)
 end

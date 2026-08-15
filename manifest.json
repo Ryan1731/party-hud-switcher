@@ -1,7 +1,7 @@
 {
   "id": "party_hud_switcher",
   "name": "Party HUD Switcher",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "api": 2,
   "entry": "main.lua",
   "profile": "content",
@@ -13,5 +13,5 @@
   "dependencies": [],
   "optional_dependencies": [],
   "conflicts": [],
-  "description": "A pixel-art party HUD for Android Gen1Recomp 0.1.62. X/Y changes the lead and the HUD is anchored to the real screen corner."
+  "description": "A pixel-art party HUD for Android Gen1Recomp 0.1.62. L2/R2 changes the lead and the HUD is anchored to the real screen corner."
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 — 2026-08-15
+
+- Doubled every cream HUD container border from two to four native pixels and
+  re-inset the lead portrait, party portraits, and card HP bars to keep the
+  border fully visible.
+- Added optional Wilds of Kanto follower synchronization. On compatible Wilds
+  releases, L2/R2 now updates the saved follower selection and rebuilds the
+  overworld follower pack around the newly selected party lead.
+
 ## 1.0.2 — 2026-08-15
 
 - Replaced the X/Y party switcher with L2/R2 trigger controls; the mod no

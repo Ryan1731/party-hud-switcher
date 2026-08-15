@@ -1,8 +1,9 @@
 -- Standalone behaviour test: luajit outputs/party-hud-switcher/tests/party_hud_switcher_test.lua
 
 local root = (arg and arg[1]) or "."
-local calls = { draw = 0, setLevel = 0, sync = 0 }
+local calls = { draw = 0, setLevel = 0, sync = 0, borderRects = {} }
 local triggerState = { lefttrigger = false, righttrigger = false }
+local wildsCalls = {}
 
 local function image(width, height)
   return {
@@ -43,13 +44,16 @@ end
 love = { graphics = {
   setColor = function() end,
   rectangle = function(mode, x, y, width, height)
-    if mode == "line" then calls.borders = (calls.borders or 0) + 1 end
+    if mode == "line" then
+      calls.borders = (calls.borders or 0) + 1
+      calls.borderRects[#calls.borderRects + 1] = { x, y, width, height }
+    end
     if mode == "fill" and width == 142 and height == 20 then
       calls.fullLeadHpTrack = (calls.fullLeadHpTrack or 0) + 1
     end
   end,
   setLineWidth = function(width)
-    if width == 2 then calls.doubleBorders = (calls.doubleBorders or 0) + 1 end
+    if width == 4 then calls.quadrupleBorders = (calls.quadrupleBorders or 0) + 1 end
   end,
   polygon = function() end, draw = function() calls.draw = calls.draw + 1 end,
   newQuad = function(x, y, width, height, ...)
@@ -107,6 +111,20 @@ local mod = {
     image = function(_, _) return image(1536, 960) end,
     path = function(_, path) return path end,
   },
+  find = function(_, id)
+    calls.finds = (calls.finds or 0) + 1
+    if id ~= "overworld_wild_spawns" then return nil end
+    return {
+      exports = {
+        selectFollower = function(mon, selectedGame, quiet)
+          wildsCalls[#wildsCalls + 1] = {
+            mon = mon, game = selectedGame, quiet = quiet,
+          }
+          return true
+        end,
+      },
+    }
+  end,
 }
 
 local entry = assert(loadfile(root .. "/main.lua"))()
@@ -146,14 +164,21 @@ triggerState.righttrigger = true
 hooks["input.step"](function() calls.next = true end, game, 1 / 60)
 assert(game.save.party[1].species == "BULBASAUR", "R2 moves next Pokemon into the true lead slot")
 assert(game.save.party[3].species == "PIKACHU", "rotation preserves every party member")
+assert(#wildsCalls == 1 and wildsCalls[1].mon.species == "BULBASAUR",
+  "R2 tells Wilds to select the newly rotated lead")
+assert(wildsCalls[1].game == game and wildsCalls[1].quiet == true,
+  "Wilds selection receives the live game in quiet mode")
 
 hooks["input.step"](function() end, game, 1 / 60)
 assert(game.save.party[1].species == "BULBASAUR", "a held R2 only changes lead once")
+assert(#wildsCalls == 1, "a held R2 does not resync Wilds repeatedly")
 triggerState.righttrigger = false
 hooks["input.step"](function() end, game, 1 / 60)
 triggerState.lefttrigger = true
 hooks["input.step"](function() end, game, 1 / 60)
 assert(game.save.party[1].species == "PIKACHU", "L2 moves previous Pokemon into the true lead slot")
+assert(#wildsCalls == 2 and wildsCalls[2].mon.species == "PIKACHU",
+  "L2 likewise synchronizes the newly rotated Wilds lead")
 
 local canvas = image(1080, 2160)
 assert(pipeline.definition.present(canvas, { width = 1080, height = 2160 }) == canvas,
@@ -162,7 +187,10 @@ assert(calls.draw > 0, "draws sprite art in the final pass")
 assert((calls.tightQuads or 0) >= 3,
   "tightly crops the lead and every present lower-row portrait before drawing")
 assert((calls.borders or 0) >= 6, "draws container borders for the lead panel and each party card")
-assert((calls.doubleBorders or 0) >= 6, "draws two-native-pixel container borders")
+assert((calls.quadrupleBorders or 0) >= 6, "draws four-native-pixel container borders")
+assert(calls.borderRects[1][1] == 8 and calls.borderRects[1][2] == 2
+    and calls.borderRects[1][3] == 246 and calls.borderRects[1][4] == 70,
+  "insets the four-pixel lead border by its half-width")
 assert((calls.shaderCreates or 0) == 1 and (calls.shaderUses or 0) >= 4,
   "uses one cached white-glyph shader for every HUD text string")
 assert((calls.enlargedText or 0) >= 4, "renders every lead HUD string at the larger text scale")
@@ -173,5 +201,18 @@ triggerState.lefttrigger = false
 triggerState.righttrigger = true
 hooks["input.step"](function() end, game, 1 / 60)
 assert(game.save.party[1].species == "PIKACHU", "does not switch the lead in menus")
+assert(#wildsCalls == 2, "does not resync Wilds in menus")
+
+-- No Wilds install (or an older release without the public API) must leave
+-- the core party switcher usable and error-free.
+game.stack.top = function() return overworld end
+triggerState.righttrigger = false
+hooks["input.step"](function() end, game, 1 / 60)
+mod.find = function() return nil end
+triggerState.righttrigger = true
+hooks["input.step"](function() end, game, 1 / 60)
+assert(game.save.party[1].species == "BULBASAUR",
+  "still rotates the true party lead when Wilds is unavailable")
+assert(#wildsCalls == 2, "does not require Wilds for party switching")
 
 print("party_hud_switcher: ok")

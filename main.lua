@@ -1,4 +1,4 @@
--- Party HUD Switcher 1.0.2
+-- Party HUD Switcher 1.0.3
 --
 -- Android Gen1Recomp 0.1.62 has no render.hud callback.  Its present
 -- pipeline receives the already-composited real window canvas, which is the
@@ -10,6 +10,7 @@ local Font = require("src.render.Font")
 local Pipelines = require("src.render.Pipelines")
 
 local PIPELINE_ID = "party_hud_switcher"
+local WILDS_MOD_ID = "overworld_wild_spawns"
 local LEFT_TRIGGER = "lefttrigger"
 local RIGHT_TRIGGER = "righttrigger"
 local TRIGGER_ON = 0.5
@@ -21,6 +22,7 @@ local ATLAS_COLS = 16
 -- the lead portrait instead of turning the portrait into its own framed card.
 local HUD_W, HUD_H = 256, 124
 local MARGIN = 6
+local PANEL_BORDER = 4
 -- Scale the original 8px Pokémon Red glyphs to a more readable 10px HUD size.
 local TEXT_SCALE = 1.25
 
@@ -290,9 +292,28 @@ local function shouldShow(mod, game)
   return overworldActive(game)
 end
 
-local function rotateLead(game, direction)
+-- Wilds of Kanto intentionally keeps its follower selection by Pokémon
+-- identity, rather than tying it to party slot one.  When this HUD rotates
+-- the actual party, ask Wilds' public selection API to adopt the new lead
+-- too.  The lookup stays optional so Party HUD Switcher remains standalone.
+local function syncWildsFollower(mod, game)
+  if not (mod and type(mod.find) == "function") then return false end
+  local found, wilds = pcall(mod.find, mod, WILDS_MOD_ID)
+  local exports = found and wilds and wilds.exports
+  local selectFollower = exports and exports.selectFollower
+  local lead = game and game.save and game.save.party and game.save.party[1]
+  if type(selectFollower) ~= "function" or not lead then return false end
+
+  -- Wilds validates its own allowed selection and performs its immediate
+  -- trailer/entity sync. Quiet mode avoids a duplicate
+  -- follower confirmation text box after a controller switch.
+  local called, selected = pcall(selectFollower, lead, game, true)
+  return called and selected == true
+end
+
+local function rotateLead(mod, game, direction)
   local party = game and game.save and game.save.party
-  if not party or #party < 2 then return end
+  if not party or #party < 2 then return false end
   if direction > 0 then
     table.insert(party, table.remove(party, 1))
   else
@@ -301,6 +322,8 @@ local function rotateLead(game, direction)
   -- The native party screen records this cursor position.  The new lead is
   -- always slot one, so leaving it there is also the expected menu result.
   game.partyMenuSavedIndex = 1
+  syncWildsFollower(mod, game)
+  return true
 end
 
 local function gamepadTriggerHeld(joystick, button)
@@ -323,7 +346,7 @@ local function gamepadTriggerHeld(joystick, button)
   return false
 end
 
-local function pollPartyTriggers(game)
+local function pollPartyTriggers(mod, game)
   local joystickApi = love.joystick
   if not (joystickApi and joystickApi.getJoysticks) then return end
   local ok, joysticks = pcall(joystickApi.getJoysticks)
@@ -338,7 +361,7 @@ local function pollPartyTriggers(game)
   local function handle(button, held, direction)
     if held and not state.triggerHeld[button] then
       state.triggerHeld[button] = true
-      if overworldActive(game) then rotateLead(game, direction) end
+      if overworldActive(game) then rotateLead(mod, game, direction) end
     elseif not held then
       state.triggerHeld[button] = false
     end
@@ -365,11 +388,13 @@ end
 local function drawPanel(x, y, width, height, alpha)
   color(COLORS.black, 0.86 * alpha)
   love.graphics.rectangle("fill", x, y, width, height)
-  -- Two crisp native pixels of cream.  The full-pixel inset keeps the wider
-  -- stroke inside the panel after the final integer/fractional HUD scale.
+  -- Four crisp native pixels of cream.  The half-stroke inset keeps the
+  -- doubled border completely inside each panel at every HUD scale.
   color(COLORS.cream, 0.95 * alpha)
-  love.graphics.setLineWidth(2)
-  love.graphics.rectangle("line", x + 1, y + 1, width - 2, height - 2)
+  love.graphics.setLineWidth(PANEL_BORDER)
+  local inset = PANEL_BORDER / 2
+  love.graphics.rectangle("line", x + inset, y + inset,
+    width - PANEL_BORDER, height - PANEL_BORDER)
 end
 
 local function drawLead(mod, game, party, style)
@@ -377,7 +402,9 @@ local function drawLead(mod, game, party, style)
   local def = game.data and game.data.pokemon and game.data.pokemon[lead.species] or {}
   local alpha = frameOpacity(mod)
   drawPanel(6, 0, 250, 74, alpha)
-  drawSprite(mod, lead, def, style, 10, 7, 56, 60)
+  -- Keep the cropped lead portrait one native pixel clear of the thicker
+  -- cream edge without introducing a portrait background or card.
+  drawSprite(mod, lead, def, style, 12, 7, 54, 60)
 
   local level = "Lv. " .. tostring(lead.level or "?")
   local levelWidth = Font.width(level) * TEXT_SCALE
@@ -403,8 +430,10 @@ local function drawPartyRow(mod, game, party, style)
     drawPanel(x, 80, 44, 40, alpha)
     if mon then
       local def = game.data and game.data.pokemon and game.data.pokemon[mon.species] or {}
-      drawSprite(mod, mon, def, style, x + 3, 82, 38, 27)
-      drawHpBar(mon, x + 3, 112, 38, 5)
+      -- The compact cards retain a one-native-pixel breathing room inside
+      -- their four-pixel border, so portraits and HP bars never cover it.
+      drawSprite(mod, mon, def, style, x + 5, 85, 34, 21)
+      drawHpBar(mon, x + 5, 110, 34, 4)
     end
   end
 end
@@ -485,7 +514,7 @@ return function(mod)
   end)
 
   mod.hooks:wrap("input.step", function(next, game, dt)
-    pollPartyTriggers(game)
+    pollPartyTriggers(mod, game)
     return next(game, dt)
   end, 100)
 end

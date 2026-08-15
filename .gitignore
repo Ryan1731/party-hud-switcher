@@ -1,0 +1,8 @@
+# Generated Lua bytecode and local validation output
+*.luac
+
+# Packaged release archives are uploaded as GitHub Release assets.
+*.zip
+
+# OS metadata
+.DS_Store

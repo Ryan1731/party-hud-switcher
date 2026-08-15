@@ -1,0 +1,24 @@
+return {
+  summary = "A Red-style screen-corner party HUD with X/Y lead switching.",
+  author = "Ryan + Codex",
+  tags = { "ui", "quality-of-life", "android" },
+  differences = {
+    changed = { "Controller X/Y rotate the actual field lead while in the overworld" },
+    added = {
+      "final-frame bottom-left party HUD outside the Game Boy viewport",
+      "lead name, level, HP bar and current/maximum HP",
+      "five framed party thumbnails with their own HP bars",
+      "embedded Gen 2, Gen 3, Gen 4 and Gen 5 sprite atlases",
+      "selectable translucent-frame opacity",
+    },
+    known = {
+      "the Android touch overlay has no X/Y buttons; a controller or keyboard is required to switch the lead",
+      "the package targets Gen1Recomp Android 0.1.62 only",
+    },
+  },
+  credits = {
+    { who = "Gen1Recomp", for_ = "mod platform, Red font renderer and final composite pipeline" },
+    { who = "PokeAPI sprites", for_ = "Gen 2–5 build-time source artwork" },
+  },
+  compat = { engine = ">=0.1.62 <0.1.63", modApi = 2 },
+}

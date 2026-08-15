@@ -1,0 +1,93 @@
+{
+  "source": "PokeAPI/sprites",
+  "sets": {
+    "gen2": {
+      "source": "generation-ii/crystal",
+      "dex_range": "001-151",
+      "cell": 96,
+      "grid": [
+        16,
+        10
+      ],
+      "dimensions": [
+        1536,
+        960
+      ],
+      "source_dimensions": [
+        [
+          40,
+          40
+        ],
+        [
+          48,
+          48
+        ],
+        [
+          56,
+          56
+        ]
+      ],
+      "sha256": "ed482bac68b91db8eeda7ad5d6b0090d89f0bb02b933423196ba3648db5782d3"
+    },
+    "gen3": {
+      "source": "generation-iii/emerald",
+      "dex_range": "001-151",
+      "cell": 96,
+      "grid": [
+        16,
+        10
+      ],
+      "dimensions": [
+        1536,
+        960
+      ],
+      "source_dimensions": [
+        [
+          64,
+          64
+        ]
+      ],
+      "sha256": "656b9ca74155bd0890fe247b1ee2ba924c25a087c57e0074b94e2965389a9855"
+    },
+    "gen4": {
+      "source": "generation-iv/platinum",
+      "dex_range": "001-151",
+      "cell": 96,
+      "grid": [
+        16,
+        10
+      ],
+      "dimensions": [
+        1536,
+        960
+      ],
+      "source_dimensions": [
+        [
+          80,
+          80
+        ]
+      ],
+      "sha256": "76898773a0a5c3a0fa35b3d3fa76a235b3e79538372564ae035c46238eb513a0"
+    },
+    "gen5": {
+      "source": "generation-v/black-white",
+      "dex_range": "001-151",
+      "cell": 96,
+      "grid": [
+        16,
+        10
+      ],
+      "dimensions": [
+        1536,
+        960
+      ],
+      "source_dimensions": [
+        [
+          96,
+          96
+        ]
+      ],
+      "sha256": "fcf8177e973fc78d4f932e87a7f756dc9d797178193757511d2a267313ac68df"
+    }
+  }
+}

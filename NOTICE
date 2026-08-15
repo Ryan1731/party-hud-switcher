@@ -1,0 +1,15 @@
+## Third-party artwork and trademarks
+
+The Gen 2–5 sprite atlases in `assets/sprites/` were prepared from the public
+PokeAPI sprite archive:
+
+- https://github.com/PokeAPI/sprites
+
+The source-set paths are recorded in `assets/sprites/atlas-metadata.json`.
+Pokémon and related names, character designs, and artwork remain the property
+of their respective rights holders. This repository is an unofficial fan
+project and is not affiliated with or endorsed by Nintendo, Game Freak, or
+Creatures.
+
+The MIT License applies to the Party HUD Switcher source code and documentation
+only; it does not grant rights to third-party artwork or trademarks.

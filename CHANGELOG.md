@@ -1,0 +1,14 @@
+# Changelog
+
+## 1.0.0 — 2026-08-15
+
+First public release for Gen1Recomp Android 0.1.62.
+
+- Final-display lower-left HUD anchoring outside the centred Game Boy viewport.
+- X/Y controller party cycling that changes the true party lead.
+- Lead name, level, and in-bar current/maximum HP plus five compact party cards.
+- Cropped Gen 1–5 sprite displays for the original 151 Pokémon.
+- Pixel-art layout using the Pokémon Red font, without gender information.
+- Adjustable visibility, sprite set, scales from 1× to 3× including 1.5× and
+  2.5×, panel opacity, and text colour.
+- Single thin borders at panel opacity +10 points, and panel-tinted arrows.
